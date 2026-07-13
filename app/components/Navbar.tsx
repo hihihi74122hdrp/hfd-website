@@ -1,12 +1,11 @@
 'use client'
-import { useSession, signIn, signOut } from 'next-auth/react'
+import { useSession, signOut } from 'next-auth/react'
 import { LogOut, LayoutGrid, User, AlertTriangle } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import Link from 'next/link'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
-const OWNER_ID = '927202159269928971'
 
 export default function Navbar() {
   const { data: session } = useSession()
@@ -32,8 +31,8 @@ export default function Navbar() {
     }
   }, [session])
 
-  const isOwner = session?.user?.id === OWNER_ID
-  const canAccessDashboard = isOwner || userProfile?.can_access_dashboard
+  const isTopManagement = !!session?.user?.isTopManagement
+  const canAccessDashboard = isTopManagement || userProfile?.can_access_dashboard
 
   return (
     <nav className="sticky top-0 z-50 bg-black/90 border-b border-white/10">
@@ -47,13 +46,15 @@ export default function Navbar() {
             </Link>
             
             {/* NEU: ml-4 fügt einen leichten Abstand zum HFD Text hinzu */}
-            <Link href="/applications" className="ml-4 text-sm font-medium text-gray-400 hover:text-white transition">
-              Applications
-            </Link>
+            {session && (
+              <Link href="/applications" className="ml-4 text-sm font-medium text-gray-400 hover:text-white transition">
+                Applications
+              </Link>
+            )}
           </div>
 
           <div>
-            {session ? (
+            {session && (
               <div className="relative group">
                 <button className="flex items-center gap-3 bg-white/5 hover:bg-white/10 pl-3 pr-4 py-2 rounded-full transition border border-white/10">
                   <img src={session.user?.image || ""} className="w-8 h-8 rounded-full border-2 border-red-600 object-cover" alt="Avatar" />
@@ -79,10 +80,6 @@ export default function Navbar() {
                   </div>
                 </div>
               </div>
-            ) : (
-              <button onClick={() => signIn('discord')} className="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg font-bold text-sm transition shadow-lg shadow-red-600/20">
-                Login with Discord
-              </button>
             )}
           </div>
         </div>

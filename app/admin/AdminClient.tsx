@@ -1,17 +1,10 @@
 'use client'
 import { useState, useEffect, useRef, CSSProperties } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { Save, UserPlus, ShieldCheck, Pencil, LayoutGrid, Plus, Lock, Search, Type, FileText, Shield, Eye, CheckCircle, AlertTriangle, MessageSquare, Code, RefreshCw } from 'lucide-react'
+import { Save, ShieldCheck, Pencil, LayoutGrid, Lock, Search, Type, FileText, Shield, Eye, CheckCircle, AlertTriangle, MessageSquare, Code, RefreshCw } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
-const OWNER_ID = '927202159269928971'
-
-const RANK_OPTIONS = [
-  { id: '1054413844342120569', name: 'HFD | Oberbranddirektor' },
-  { id: '1093641843255816283', name: 'HFD | Leitender Branddirektor' },
-  { id: '1054413844233076824', name: 'HFD | Branddirektor' },
-]
 
 // Stateful Select-Menü-Renderer für die Discord Vorschau mit ausklappbaren Optionen
 // Dropdown uses position:fixed anchored to the trigger so it always renders above sibling elements
@@ -271,11 +264,8 @@ function DiscordPreview({ jsonStr, rolesMap, emojisMap }: { jsonStr: string, rol
   );
 }
 
-export default function AdminClient({ profiles, siteTexts, isOwner, currentUserId, punishments, punishmentUsersMap, botMessages, discordRolesMap, discordEmojisMap }: any) {
+export default function AdminClient({ profiles, siteTexts, isTopManagement, topManagementIds, currentUserId, punishments, punishmentUsersMap, botMessages, discordRolesMap, discordEmojisMap }: any) {
   const [textVals, setTextVals] = useState<any>(siteTexts?.reduce((acc: any, t: any) => { acc[t.key] = t.value; return acc }, {}) || {})
-  const [newMgmtId, setNewMgmtId] = useState('')
-  const [newMgmtRank, setNewMgmtRank] = useState(RANK_OPTIONS[0].id)
-  const [isAdding, setIsAdding] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [punishmentSearch, setPunishmentSearch] = useState('')
   const [activeTab, setActiveTab] = useState('content')
@@ -293,14 +283,15 @@ export default function AdminClient({ profiles, siteTexts, isOwner, currentUserI
   const [isReloadingMessages, setIsReloadingMessages] = useState(false)
 
   const currentUserProfile = profiles?.find((p: any) => p.discord_id === currentUserId)
-  const canEditContent = isOwner || currentUserProfile?.can_edit_titles || currentUserProfile?.can_edit_imprint || currentUserProfile?.can_edit_privacy
-  const canAddMgmt = isOwner || currentUserProfile?.can_add_mgmt
-  const canViewPunishments = isOwner || currentUserProfile?.can_view_punishments
-  const canEditMessages = isOwner || currentUserProfile?.can_edit_messages
+  const canEditContent = isTopManagement || currentUserProfile?.can_edit_titles || currentUserProfile?.can_edit_imprint || currentUserProfile?.can_edit_privacy
+  const canViewPunishments = isTopManagement || currentUserProfile?.can_view_punishments
+  const canEditMessages = isTopManagement || currentUserProfile?.can_edit_messages
+  const canViewUsers = isTopManagement || currentUserProfile?.can_view_users
+  const canEditPermissions = isTopManagement || currentUserProfile?.can_edit_permissions
   
-  const canEditTitles = isOwner || currentUserProfile?.can_edit_titles
-  const canEditImprint = isOwner || currentUserProfile?.can_edit_imprint
-  const canEditPrivacy = isOwner || currentUserProfile?.can_edit_privacy
+  const canEditTitles = isTopManagement || currentUserProfile?.can_edit_titles
+  const canEditImprint = isTopManagement || currentUserProfile?.can_edit_imprint
+  const canEditPrivacy = isTopManagement || currentUserProfile?.can_edit_privacy
 
   useEffect(() => {
     if (activeTab === 'messages' && selectedMessageKey) {
@@ -315,7 +306,8 @@ export default function AdminClient({ profiles, siteTexts, isOwner, currentUserI
   function showSuccess(msg: string) { setSuccessMessage(msg); setTimeout(() => setSuccessMessage(''), 3000) }
 
   async function togglePermission(discord_id: string, field: string, currentVal: boolean) {
-    if (discord_id === OWNER_ID) return;
+    if (topManagementIds?.includes(discord_id)) return;
+    if (!canEditPermissions) return;
     await supabase.from('profiles').update({ [field]: !currentVal }).eq('discord_id', discord_id)
     window.location.reload()
   }
@@ -323,19 +315,6 @@ export default function AdminClient({ profiles, siteTexts, isOwner, currentUserI
   async function saveTexts() {
     for (const [key, value] of Object.entries(textVals)) { await supabase.from('site_texts').update({ value }).eq('key', key) }
     showSuccess('Changes saved successfully!')
-  }
-
-  async function addManagement() {
-    if (!newMgmtId) return alert('Discord ID required')
-    setIsAdding(true)
-    try {
-      const res = await fetch(`/api/discord-user?userId=${newMgmtId}`)
-      const discordData = await res.json()
-      let customName = newMgmtId, customHandle = 'Unknown', customAvatar = `https://cdn.discordapp.com/embed/avatars/0.png`
-      if (res.ok && discordData.id) { customName = discordData.global_name || discordData.username; customHandle = discordData.username; if (discordData.avatar) customAvatar = `https://cdn.discordapp.com/avatars/${discordData.id}/${discordData.avatar}.png` } else { alert("Could not fetch Discord profile.") }
-      await supabase.from('management').insert({ discord_id: newMgmtId, custom_name: customName, custom_handle: customHandle, custom_avatar: customAvatar, rank_id: newMgmtRank })
-      showSuccess('Management member added!'); setNewMgmtId('')
-    } catch (error) { alert('Error adding management.') } finally { setIsAdding(false) }
   }
 
   async function saveMessage() {
@@ -419,10 +398,9 @@ export default function AdminClient({ profiles, siteTexts, isOwner, currentUserI
 
       <div className="flex gap-2 mb-8 overflow-x-auto border-b border-white/10 pb-2">
         {canEditContent && <button onClick={() => setActiveTab('content')} className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'content' ? 'bg-white/10 text-red-500 border-b-2 border-red-600' : 'text-gray-500 hover:text-white'}`}><Type size={16}/> Content</button>}
-        {canAddMgmt && <button onClick={() => setActiveTab('management')} className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'management' ? 'bg-white/10 text-red-500 border-b-2 border-red-600' : 'text-gray-500 hover:text-white'}`}><UserPlus size={16}/> Roster</button>}
         {canViewPunishments && <button onClick={() => setActiveTab('punishments')} className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'punishments' ? 'bg-white/10 text-red-500 border-b-2 border-red-600' : 'text-gray-500 hover:text-white'}`}><AlertTriangle size={16}/> Punishments</button>}
         {canEditMessages && <button onClick={() => setActiveTab('messages')} className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'messages' ? 'bg-white/10 text-red-500 border-b-2 border-red-600' : 'text-gray-500 hover:text-white'}`}><MessageSquare size={16}/> Messages</button>}
-        <button onClick={() => setActiveTab('users')} className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'users' ? 'bg-white/10 text-red-500 border-b-2 border-red-600' : 'text-gray-500 hover:text-white'}`}><ShieldCheck size={16}/> Users</button>
+        {canViewUsers && <button onClick={() => setActiveTab('users')} className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'users' ? 'bg-white/10 text-red-500 border-b-2 border-red-600' : 'text-gray-500 hover:text-white'}`}><ShieldCheck size={16}/> Users</button>}
       </div>
 
       <AnimatePresence mode="wait">
@@ -453,15 +431,6 @@ export default function AdminClient({ profiles, siteTexts, isOwner, currentUserI
               </div>
 
               <button onClick={saveTexts} className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold flex items-center gap-2 transition shadow-lg shadow-red-600/20 mt-4"><Save size={18}/> Save All Content</button>
-            </div>
-          )}
-
-          {activeTab === 'management' && canAddMgmt && (
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
-               <div><label className="text-sm font-medium text-gray-400 block mb-1">Discord User ID</label><input type="text" value={newMgmtId} onChange={(e) => setNewMgmtId(e.target.value)} className={inputClass} placeholder="e.g. 123456789..." /></div>
-               <div><label className="text-sm font-medium text-gray-400 block mb-1">Assign Rank Category</label><select value={newMgmtRank} onChange={(e) => setNewMgmtRank(e.target.value)} className="w-full bg-[#1a1a1a] border border-white/10 p-2.5 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-red-600">{RANK_OPTIONS.map(r => <option key={r.id} value={r.id} className="bg-[#1a1a1a] text-white">{r.name}</option>)}</select></div>
-               <p className="text-xs text-gray-500">Name and Avatar are fetched automatically from Discord.</p>
-               <button onClick={addManagement} disabled={isAdding} className="w-full bg-white/10 hover:bg-white/20 py-2.5 rounded-lg font-semibold flex items-center justify-center gap-2 transition border border-white/10 disabled:opacity-50"><Plus size={18}/> {isAdding ? 'Adding...' : 'Add Management'}</button>
             </div>
           )}
 
@@ -558,20 +527,25 @@ export default function AdminClient({ profiles, siteTexts, isOwner, currentUserI
             </div>
           )}
 
-          {activeTab === 'users' && (
+          {activeTab === 'users' && canViewUsers && (
             <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
               <div className="relative mb-6">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18}/>
                 <input type="text" placeholder="Search by ID or Username..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full bg-black/30 border border-white/10 p-2.5 pl-10 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-600 transition" />
               </div>
+              {!canEditPermissions && (
+                <p className="text-xs text-gray-500 mb-4 -mt-2">You can view users, but you don't have permission to edit their permissions.</p>
+              )}
               <div className="space-y-4">
                 {filteredProfiles.map((p: any) => {
-                  const isThisOwner = p.discord_id === OWNER_ID;
+                  const isThisTopMgmt = topManagementIds?.includes(p.discord_id);
+                  const isThisCurrentUser = p.discord_id === currentUserId;
+                  const canEditThisRow = canEditPermissions && !isThisTopMgmt;
+                  const rowTags = [isThisCurrentUser && 'You', isThisTopMgmt && 'HFD Chiefs'].filter(Boolean) as string[];
                   // NEU: Manage Apps Permission hinzugefügt
                   const permsList = [
                     { key: 'can_access_dashboard', label: 'Dashboard', icon: LayoutGrid },
                     { key: 'can_edit_cards', label: 'Edit Cards', icon: Pencil },
-                    { key: 'can_add_mgmt', label: 'Add Mgmt', icon: UserPlus },
                     { key: 'can_edit_titles', label: 'Titles', icon: Type },
                     { key: 'can_edit_imprint', label: 'Imprint', icon: FileText },
                     { key: 'can_edit_privacy', label: 'Privacy', icon: Shield },
@@ -579,20 +553,25 @@ export default function AdminClient({ profiles, siteTexts, isOwner, currentUserI
                     { key: 'can_edit_profiles', label: 'Edit Profiles', icon: Pencil },
                     { key: 'can_view_punishments', label: 'View Puns.', icon: Eye },
                     { key: 'can_edit_messages', label: 'Edit Msgs', icon: MessageSquare },
-                    { key: 'can_manage_applications', label: 'Manage Apps', icon: FileText }, // NEU
+                    { key: 'can_manage_applications', label: 'Manage Apps', icon: FileText },
+                    { key: 'can_view_users', label: 'View Users', icon: Eye },
+                    { key: 'can_edit_permissions', label: 'Edit Perms', icon: ShieldCheck },
                   ];
                   return (
-                    <div key={p.discord_id} className={`p-4 rounded-xl transition-colors duration-300 ${isThisOwner ? 'bg-red-900/10 border border-red-600/30' : 'bg-black/20 border border-white/5'}`}>
-                      <div className="font-mono text-sm text-gray-400 flex items-center gap-2 mb-4 pb-2 border-b border-white/5">{isThisOwner ? '👑 You (Owner)' : (p.username || p.discord_id)} {isThisOwner && <Lock size={14} className="text-red-500 ml-auto"/>}</div>
+                    <div key={p.discord_id} className={`p-4 rounded-xl transition-colors duration-300 ${isThisTopMgmt ? 'bg-red-900/10 border border-red-600/30' : 'bg-black/20 border border-white/5'}`}>
+                      <div className="font-mono text-sm text-gray-400 flex items-center gap-2 mb-4 pb-2 border-b border-white/5">
+                        {isThisTopMgmt && '👑 '}{p.username || p.discord_id}{rowTags.length > 0 && ` (${rowTags.join(', ')})`}
+                        {isThisTopMgmt && <Lock size={14} className="text-red-500 ml-auto"/>}
+                      </div>
                       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                         {permsList.map(perm => {
-                          const isActive = isThisOwner ? true : p[perm.key];
+                          const isActive = isThisTopMgmt ? true : p[perm.key];
                           return (
-                            <label key={perm.key} className={`flex items-center gap-2 text-xs p-2 rounded-lg bg-black/20 transition-colors duration-200 ${isThisOwner ? 'cursor-not-allowed' : 'cursor-pointer group hover:bg-white/5'}`}>
-                              <div className={`w-8 h-4 flex items-center rounded-full p-0.5 transition-colors duration-300 shadow-inner shrink-0 ${isActive ? 'bg-red-600' : 'bg-gray-700'} ${isThisOwner ? 'opacity-70' : ''}`} onClick={() => !isThisOwner && togglePermission(p.discord_id, perm.key, p[perm.key])}>
+                            <label key={perm.key} className={`flex items-center gap-2 text-xs p-2 rounded-lg bg-black/20 transition-colors duration-200 ${canEditThisRow ? 'cursor-pointer group hover:bg-white/5' : 'cursor-not-allowed'}`}>
+                              <div className={`w-8 h-4 flex items-center rounded-full p-0.5 transition-colors duration-300 shadow-inner shrink-0 ${isActive ? 'bg-red-600' : 'bg-gray-700'} ${!canEditThisRow ? 'opacity-70' : ''}`} onClick={() => canEditThisRow && togglePermission(p.discord_id, perm.key, p[perm.key])}>
                                 <div className={`bg-white w-3 h-3 rounded-full shadow-md transform transition-transform duration-300 ${isActive ? 'translate-x-4' : 'translate-x-0'}`}></div>
                               </div>
-                              <span className={`transition-colors duration-200 font-medium truncate ${isThisOwner ? 'text-gray-600' : 'text-gray-500 group-hover:text-white'}`}>{perm.label}</span>
+                              <span className={`transition-colors duration-200 font-medium truncate ${!canEditThisRow ? 'text-gray-600' : 'text-gray-500 group-hover:text-white'}`}>{perm.label}</span>
                             </label>
                           )
                         })}

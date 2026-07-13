@@ -5,7 +5,6 @@ import { Plus, Pencil, Trash2, X, Save, FileText, Lock, Unlock, Search, Send, Ch
 import { motion, AnimatePresence } from 'framer-motion'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
-const OWNER_ID = '927202159269928971'
 
 const RANK_HIERARCHY = [
   { id: '1307332499869012050', name: 'Feuerwehrmann' },
@@ -60,8 +59,8 @@ export default function ApplicationsClient({ session, applications, submissions,
   const [customReason, setCustomReason] = useState('')
   const [isReviewing, setIsReviewing] = useState(false)
   
-  const isOwner = session?.user?.id === OWNER_ID
-  const canManageApps = isOwner || userProfile?.can_manage_applications
+  const isTopManagement = !!session?.user?.isTopManagement
+  const canManageApps = isTopManagement || userProfile?.can_manage_applications
 
   useEffect(() => {
     if (session?.user?.id) {

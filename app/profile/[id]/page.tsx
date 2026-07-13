@@ -6,7 +6,6 @@ import ProfileClient from './ProfileClient'
 import FadeIn from '../../components/FadeIn'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
-const OWNER_ID = '927202159269928971'
 const ROLE_GUILD_ID = '1054413844132409414'
 
 const RANK_CONFIG = [
@@ -20,6 +19,7 @@ const RANK_CONFIG = [
   { id: '1307332400707014716', name: 'HFD | Brandmeister', color: '#e91e63' },
   { id: '1307332450552250398', name: 'HFD | Oberfeuerwehrmann', color: '#7c1010' },
   { id: '1307332499869012050', name: 'HFD | Feuerwehrmann', color: '#8b1212' },
+  { id: '1307332536783081552', name: 'HFD | Feuerwehrmannanwärter', color: '#570909' },
 ]
 
 function getDiscordCreationDate(id: string) {
@@ -38,10 +38,10 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
   const { data: dbProfiles } = await supabase.from('profiles').select('*')
   const userProfile = dbProfiles?.find((p: any) => p.discord_id === session.user?.id)
   const targetProfile = dbProfiles?.find((p: any) => p.discord_id === profileId)
-  const isOwner = session.user?.id === OWNER_ID
-  const canView = isOwnProfile || isOwner || userProfile?.can_view_profiles
-  const canEditProfiles = isOwner || userProfile?.can_edit_profiles
-  const canViewPunishments = isOwnProfile || isOwner || userProfile?.can_view_punishments
+  const isTopManagement = !!session.user?.isTopManagement
+  const canView = isOwnProfile || isTopManagement || userProfile?.can_view_profiles
+  const canEditProfiles = isTopManagement || userProfile?.can_edit_profiles
+  const canViewPunishments = isOwnProfile || isTopManagement || userProfile?.can_view_punishments
 
   if (!canView) return <div className="text-red-500 text-center py-20 text-3xl font-bold">Access Denied</div>
 
@@ -75,7 +75,9 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
           }
         }
       }
-    } catch (e) {}
+    } catch (e) {
+      console.error(`Failed to fetch guild member data for rank lookup (user ${profileId}):`, e)
+    }
   }
 
   const creationDate = getDiscordCreationDate(profileId)

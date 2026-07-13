@@ -1,6 +1,7 @@
 import NextAuth, { NextAuthOptions } from 'next-auth'
 import DiscordProvider from 'next-auth/providers/discord'
 import { createClient } from '@supabase/supabase-js'
+import { TOP_MANAGEMENT_ROLE_IDS } from '../../../lib/constants'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 
@@ -46,11 +47,31 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }: any) {
       if (session.user) {
         session.user.id = token.sub;
+        session.user.isTopManagement = !!token.isTopManagement;
       }
       return session
     },
     async jwt({ token, account }: any) {
-      if (account) { token.accessToken = account.access_token }
+      if (account) {
+        token.accessToken = account.access_token
+
+        // Determine "HFD Chief" status once at sign-in by checking the
+        // user's live Discord roles. This is cached in the JWT, so it only
+        // updates again the next time the person logs back in.
+        try {
+          const memberRes = await fetch(`https://discord.com/api/v10/guilds/${OAUTH_GUILD_ID}/members/${token.sub}`, {
+            headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` }
+          })
+          if (memberRes.ok) {
+            const memberData = await memberRes.json()
+            token.isTopManagement = TOP_MANAGEMENT_ROLE_IDS.some((r: string) => memberData.roles?.includes(r))
+          } else {
+            token.isTopManagement = false
+          }
+        } catch {
+          token.isTopManagement = false
+        }
+      }
       return token
     }
   },

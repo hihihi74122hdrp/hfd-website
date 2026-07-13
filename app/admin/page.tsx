@@ -3,9 +3,9 @@ import { authOptions } from '../api/auth/[...nextauth]/route'
 import { createClient } from '@supabase/supabase-js'
 import { redirect } from 'next/navigation'
 import AdminClient from './AdminClient'
+import { TOP_MANAGEMENT_ROLE_IDS } from '../lib/constants'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
-const OWNER_ID = '927202159269928971'
 const GUILD_ID = '1054413844132409414'
 
 export default async function AdminPage() {
@@ -17,11 +17,24 @@ export default async function AdminPage() {
   const { data: dbPunishments } = await supabase.from('punishments').select('*').order('created_at', { ascending: false });
   const { data: dbBotMessages } = await supabase.from('bot_messages').select('*')
   
-  const isOwner = session.user?.id === OWNER_ID
+  const isTopManagement = !!session.user?.isTopManagement
   const userProfile = profiles?.find((p: any) => p.discord_id === session.user?.id)
   
-  const hasAccess = isOwner || userProfile?.can_access_dashboard
+  const hasAccess = isTopManagement || userProfile?.can_access_dashboard
   if (!hasAccess) redirect('/')
+
+  // Figure out which of the listed profiles currently hold an HFD Chief
+  // Discord role, so the Users tab can show/lock them correctly.
+  let topManagementIds: string[] = []
+  try {
+    const membersRes = await fetch(`https://discord.com/api/v10/guilds/${GUILD_ID}/members?limit=1000`, { headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` }, cache: 'no-store' })
+    if (membersRes.ok) {
+      const members = await membersRes.json()
+      topManagementIds = members
+        .filter((m: any) => m.roles?.some((r: string) => TOP_MANAGEMENT_ROLE_IDS.includes(r)))
+        .map((m: any) => m.user.id)
+    }
+  } catch (e) { console.error("Failed to fetch guild members for HFD Chiefs check") }
 
   const punishmentUsersMap: any = {};
   if (dbPunishments && dbPunishments.length > 0) {
@@ -59,7 +72,8 @@ export default async function AdminPage() {
     <AdminClient 
       profiles={profiles || []} 
       siteTexts={siteTexts || []} 
-      isOwner={isOwner} 
+      isTopManagement={isTopManagement} 
+      topManagementIds={topManagementIds}
       currentUserId={session.user?.id || ""} 
       punishments={dbPunishments || []}
       punishmentUsersMap={punishmentUsersMap}

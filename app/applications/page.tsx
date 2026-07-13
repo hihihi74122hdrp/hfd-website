@@ -1,5 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { authOptions } from '../api/auth/[...nextauth]/route'
+import { redirect } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import ApplicationsClient from './ApplicationsClient'
 
@@ -8,7 +9,13 @@ const GUILD_ID = '1054413844132409414'
 
 export default async function ApplicationsPage() {
   const session = await getServerSession(authOptions)
-  
+
+  // Not logged in (and therefore not a confirmed HFD Discord member) -> send
+  // them to the Welcome/Login page instead of rendering anything here.
+  if (!session) {
+    redirect('/')
+  }
+
   const { data: applications } = await supabase.from('applications').select('*').order('created_at', { ascending: false })
   // NEU: Lade alle Submissions
   const { data: submissions } = await supabase.from('application_submissions').select('*').order('created_at', { ascending: false })
