@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HFD Website
 
-## Getting Started
+Community web app for the **Hamburg Fire Department (HFD)** roleplay faction on the **Hamburg Driving Roleplay (HDRP)** Discord server.
 
-First, run the development server:
+Members sign in with Discord and see the HFD staff roster, profiles, applications and punishments. Admins manage everything from a permission-based dashboard.
+
+## Features
+
+- **Discord login** via NextAuth (Discord OAuth); ranks and roles are read live from the Discord server through a bot.
+- **Employee roster** with ranks and on-duty status.
+- **Member profiles** (`/profile/[id]`) showing rank and details.
+- **Applications**: members submit applications, staff review them (`/applications`).
+- **Punishments overview** (`/punishments`).
+- **Admin dashboard** (`/admin`) with granular permissions (view users, edit permissions, site texts, Discord message layouts). Holders of the top HFD leadership roles ("HFD Chiefs") always have full access.
+- **GDPR-friendly password gate** (`/gate`): no external requests or data processing happen before a visitor enters the site password. Verified server-side with a signed HMAC cookie.
+- Imprint and privacy pages (`/imprint`, `/privacy`).
+
+## Tech stack
+
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, NextAuth, Supabase, Framer Motion, lucide-react. Deployed on Vercel.
+
+## Getting started
 
 ```bash
+npm install
+# create .env.local with the variables below
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Purpose |
+| --- | --- |
+| `SITE_PASSWORD` | Password for the site-wide gate |
+| `NEXTAUTH_SECRET` | NextAuth session secret |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Discord OAuth app |
+| `DISCORD_BOT_TOKEN` | Bot used to read guild roles and members |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase project |
 
-## Learn More
+Guild, role and channel IDs are configured in `app/lib/constants.ts` and the related pages. Change them to use the app for your own server.
 
-To learn more about Next.js, take a look at the following resources:
+## Development notes
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Large parts of this project were built together with Claude; see `CLAUDE.md` and `Changelog.md` for the session-by-session history.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## License
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT, see [LICENSE](LICENSE).
